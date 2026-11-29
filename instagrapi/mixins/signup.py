@@ -838,7 +838,7 @@ class SignUpMixin:
             "consent/check_age_eligibility/",
             data={"_csrftoken": self.token, "day": day, "year": year, "month": month},
             with_signature=False,
-        ).json()
+        )
 
     def accounts_create(
         self,

@@ -384,7 +384,7 @@ class SignupHelperRegressionTestCase(unittest.TestCase):
         client.get_signup_config = mock.Mock(return_value={"status": "ok"})
         client.check_email = mock.Mock(return_value={"valid": True, "available": True})
         client.send_verify_email = mock.Mock(return_value={"email_sent": True})
-        client.check_age_eligibility = mock.Mock(return_value={"eligible_to_register": True})
+        client.private_request = mock.Mock(return_value={"eligible_to_register": True})
         client.check_confirmation_code = mock.Mock(return_value={"signup_code": "signup-code"})
         client.accounts_create = mock.Mock(
             return_value={
@@ -409,8 +409,30 @@ class SignupHelperRegressionTestCase(unittest.TestCase):
 
         self.assertIsInstance(user, UserShort)
         self.assertEqual(user.pk, "123")
-        client.check_age_eligibility.assert_called_once_with(1995, 6, 9)
+        client.private_request.assert_called_once_with(
+            "consent/check_age_eligibility/",
+            data={"_csrftoken": client.token, "day": 9, "year": 1995, "month": 6},
+            with_signature=False,
+        )
         client.accounts_create.assert_called_once()
+
+    def test_check_age_eligibility_returns_decoded_response(self):
+        for response in (
+            {"status": "ok", "eligible_to_register": True},
+            {"status": "ok", "eligible_to_register": False},
+            {"status": "ok", "eligible": True},
+        ):
+            with self.subTest(response=response):
+                client = Client()
+                with mock.patch.object(client, "private_request", return_value=response) as private_request:
+                    result = client.check_age_eligibility(1995, 6, 9)
+
+                self.assertIs(result, response)
+                private_request.assert_called_once_with(
+                    "consent/check_age_eligibility/",
+                    data={"_csrftoken": client.token, "day": 9, "year": 1995, "month": 6},
+                    with_signature=False,
+                )
 
     def test_check_username_posts_uuid_payload(self):
         client = Client()
