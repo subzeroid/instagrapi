@@ -2,6 +2,12 @@
 
 Earlier release notes are available in [GitHub Releases](https://github.com/subzeroid/instagrapi/releases).
 
+## 3.2.23 — 2026-11-29
+
+### Added
+
+- Show the outcome of pre-password USDID registration in the sanitized login diagnostic, including code `4789001` when it appears in the first GraphQL error.
+
 ## 3.2.22 — 2026-11-26
 
 ### Fixed
