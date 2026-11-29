@@ -2,6 +2,12 @@
 
 Earlier release notes are available in [GitHub Releases](https://github.com/subzeroid/instagrapi/releases).
 
+## 3.2.24 — 2026-11-30
+
+### Fixed
+
+- Fix an `AttributeError` when legacy email signup checks a supplied date of birth. The age eligibility helper now returns the decoded response. Thanks to [@iamluxe77](https://github.com/iamluxe77) for the fix ([#2992](https://github.com/subzeroid/instagrapi/pull/2992)).
+
 ## 3.2.23 — 2026-11-29
 
 ### Added
