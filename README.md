@@ -156,6 +156,8 @@ See [examples/session_login.py](examples/session_login.py) for a standalone scri
 
 ### Search locations by name or exact pk
 
+The name lookup below uses the legacy web search route and can raise `ClientNotFoundError` on HTTP 404. Use `fbsearch_places()` for mobile place search.
+
 ```python
 from instagrapi import Client
 
