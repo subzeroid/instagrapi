@@ -27,7 +27,9 @@ positive external ID and a nonempty source. This also avoids legacy name search
 when `location_build()` or `location_complete()` resolves that PK. Missing
 coordinates in private info stay `None`. Incomplete private
 identity still uses the existing name-search fallback. `location_search_name()`
-continues to use legacy `top_search`.
+calls legacy `top_search()` and can raise `ClientNotFoundError` on HTTP 404.
+The same error can propagate when `location_search_pk()` falls back to
+name search. Use `fbsearch_places()` for mobile place search.
 
 Example:
 
