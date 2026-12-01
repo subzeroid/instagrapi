@@ -684,6 +684,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#inspect-an-http-403-from-direct_send" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inspect an HTTP 403 from direct_send()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#option-types" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1288,6 +1299,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#inspect-an-http-403-from-direct_send" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inspect an HTTP 403 from direct_send()
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#option-types" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1543,6 +1565,20 @@
 <span class="p">)</span>
 </code></pre></div>
 <p>These options cover <code>direct_send()</code> text/link requests. They do not establish that navigation metadata causes or resolves Direct restrictions or error 1404006.</p>
+<h3 id="inspect-an-http-403-from-direct_send">Inspect an HTTP 403 from <code>direct_send()</code></h3>
+<p>When <code>direct_send()</code> raises <code>ClientForbiddenError</code>, record the HTTP status and any numeric API error code, then leave the send stopped. The example prints only these two fields.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">instagrapi.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClientForbiddenError</span>
+
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">cl</span><span class="o">.</span><span class="n">direct_send</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">thread_ids</span><span class="o">=</span><span class="p">[</span><span class="n">thread_id</span><span class="p">])</span>
+<span class="k">except</span> <span class="n">ClientForbiddenError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+    <span class="n">payload</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="s2">"payload"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">error_code</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error_code"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">error_code</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="n">error_code</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Direct send returned HTTP </span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">code</span><span class="si">}</span><span class="s2">, API error code </span><span class="si">{</span><span class="n">error_code</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div>
+<p>The meaning of Direct error <code>1404006</code> remains unverified.</p>
 <h3 id="option-types">Option types</h3>
 <p>Direct media type is exposed as <code>DirectMediaType = Literal["photo", "video"]</code>.</p>
 <table>
