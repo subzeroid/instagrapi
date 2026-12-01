@@ -1000,6 +1000,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Other search helpers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-legacy-web-search-returns-http-404" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When legacy web search returns HTTP 404
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -1285,6 +1302,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Other search helpers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-legacy-web-search-returns-http-404" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When legacy web search returns HTTP 404
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -1427,7 +1461,7 @@
 <tr>
 <td><code>fbsearch_topsearch_flat(query: str)</code></td>
 <td><code>List[dict]</code></td>
-<td>Legacy flat top-search via <code>fbsearch/topsearch_flat/</code>.</td>
+<td>Blended mobile search via <code>fbsearch/topsearch_flat/</code>. Returns flat entries such as <code>user</code> and <code>hashtag</code>.</td>
 </tr>
 <tr>
 <td><code>web_search_users(query: str)</code></td>
@@ -1437,12 +1471,12 @@
 <tr>
 <td><code>web_search_topsearch(query: str)</code></td>
 <td><code>dict</code></td>
-<td>Raw web top-search payload via <code>web/search/topsearch/</code>.</td>
+<td>Legacy mixed search via <code>i.instagram.com/api/v1/web/search/topsearch/</code>. The route can return HTTP 404.</td>
 </tr>
 <tr>
 <td><code>web_search_topsearch_hashtags(query: str)</code></td>
 <td><code>List[Hashtag]</code></td>
-<td>Extract hashtags from the web top-search payload.</td>
+<td>Extract hashtags through <code>web_search_topsearch()</code>. Uses the same legacy route.</td>
 </tr>
 <tr>
 <td><code>fbsearch_suggested_profiles(user_id: str)</code></td>
@@ -1456,7 +1490,15 @@
 </tr>
 </tbody>
 </table>
-<p>For places, see <a href="../location/">Location</a>.</p>
+<h3 id="when-legacy-web-search-returns-http-404">When legacy web search returns HTTP 404</h3>
+<p>The legacy <code>web_search_topsearch()</code> route returned HTTP 404 on an authenticated session. The anonymous <code>top_search()</code> route on <code>www.instagram.com</code> also returned HTTP 404. See <a href="https://github.com/subzeroid/instagrapi/issues/2994">instagrapi #2994</a> for the observed responses.</p>
+<p>Use <code>fbsearch_topsearch_flat()</code> to retrieve accounts and hashtags together. It returns a list of raw entries, so extract each result type from the entries.</p>
+<div class="highlight"><pre><span></span><code><span class="n">entries</span> <span class="o">=</span> <span class="n">cl</span><span class="o">.</span><span class="n">fbsearch_topsearch_flat</span><span class="p">(</span><span class="s2">"python"</span><span class="p">)</span>
+<span class="n">accounts</span> <span class="o">=</span> <span class="p">[</span><span class="n">entry</span><span class="p">[</span><span class="s2">"user"</span><span class="p">]</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">entries</span> <span class="k">if</span> <span class="s2">"user"</span> <span class="ow">in</span> <span class="n">entry</span><span class="p">]</span>
+<span class="n">hashtags</span> <span class="o">=</span> <span class="p">[</span><span class="n">entry</span><span class="p">[</span><span class="s2">"hashtag"</span><span class="p">]</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">entries</span> <span class="k">if</span> <span class="s2">"hashtag"</span> <span class="ow">in</span> <span class="n">entry</span><span class="p">]</span>
+</code></pre></div>
+<p>For typed web account results, use <code>web_search_users()</code>. Its return value contains only the accounts from the GraphQL search response. The web response returned hashtags for a hashtag query in live testing. For typed hashtag results, use <code>search_hashtags()</code> through the mobile API.</p>
+<p>The tested place-name query returned an empty <code>places</code> list. For mobile place search, use <code>fbsearch_places()</code>. See the <a href="../location/">Location guide</a> for details.</p>
 
 
 
