@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import Mock
 
-from instagrapi.exceptions import ClientConnectionError, ClientThrottledError, LoginRequired
+from instagrapi.exceptions import ClientConnectionError, ClientNotFoundError, ClientThrottledError, LoginRequired
 from instagrapi.extractors import extract_location
 from instagrapi.mixins.location import LocationMixin
 from instagrapi.types import Location
@@ -130,9 +130,97 @@ class PrivateLocationIdentityTestCase(unittest.TestCase):
         self.client.top_search.assert_called_once_with("Times Square")
 
     def test_private_request_failures_propagate_without_legacy_retry(self):
-        for error in (ClientConnectionError, ClientThrottledError, LoginRequired):
+        for error in (ClientConnectionError, ClientNotFoundError, ClientThrottledError, LoginRequired):
             with self.subTest(error=error):
                 self.client.private_request = Mock(side_effect=error("Private failure"))
                 with self.assertRaises(error):
                     self.client.location_build(Location(pk=6889842, name="Times Square"))
                 self.client.top_search.assert_not_called()
+
+    def setup_web_recovery(self):
+        self.payload.pop("facebook_places_id")
+        self.error = ClientNotFoundError("legacy search", code=404)
+        self.client.top_search = Mock(side_effect=self.error)
+        self.client.inject_sessionid_to_public = Mock(return_value=True)
+        self.client.GRAPHQL_PUBLIC_WEB_API_URL = "https://www.instagram.com/api/graphql"
+        self.page = {"location_id": "6889842", "name": "Times Square", "lat": 40.75, "lng": -73.98}
+        self.row = {"id": "6889842", "name": "Times Square", "latitude": 40.75, "longitude": -73.98}
+
+    def set_web_results(self, rows):
+        self.client.public_doc_id_graphql_request = Mock(
+            side_effect=[
+                {"xdt_location_get_web_info": {"native_location_data": {"location_info": self.page}}},
+                {"ig_place_search": {"meta_places": rows}},
+            ]
+        )
+
+    def test_build_recovers_unique_meta_place_after_legacy_404(self):
+        self.setup_web_recovery()
+        self.set_web_results([dict(self.row, id="42"), self.row])
+        payload = json.loads(self.client.location_build(Location(pk=6889842, name="Input")))
+        self.assertEqual(payload["facebook_places_id"], 6889842)
+        self.assertEqual(payload["external_source"], "meta_places")
+        self.assertEqual(payload["lat"], 40.75)
+        calls = self.client.public_doc_id_graphql_request.call_args_list
+        self.assertEqual(calls[0].args[1], {"location_id_str": "6889842", "show_nearby": False})
+        self.assertEqual(
+            calls[1].args[1], {"request": {"latitude": 40.75, "longitude": -73.98, "search_query": "Times Square"}}
+        )
+
+    def test_web_recovery_preserves_404_for_unverified_identity(self):
+        self.setup_web_recovery()
+        for rows in (
+            [],
+            [dict(self.row, id="42")],
+            [self.row, self.row],
+            [dict(self.row, name="Other")],
+            [dict(self.row, latitude=0)],
+            [dict(self.row, id="42", best_page_fbid="6889842")],
+            [dict(self.row, best_page_fbid="invalid")],
+            [dict(self.row, best_page_fbid=True)],
+            [dict(self.row, best_page_fbid=-1)],
+            [dict(self.row, best_page_fbid=123.5)],
+            [dict(self.row, longitude=None)],
+        ):
+            with self.subTest(rows=rows):
+                self.set_web_results(rows)
+                with self.assertRaises(ClientNotFoundError) as failure:
+                    self.client.location_search_pk(6889842)
+                self.assertIs(failure.exception, self.error)
+                self.assertEqual(self.client.public_doc_id_graphql_request.call_count, 2)
+
+    def test_skip_web_search_when_place_page_is_inconsistent(self):
+        self.setup_web_recovery()
+        for change in ({"location_id": "42"}, {"name": "Other"}, {"lat": None}, {"lng": 181}):
+            with self.subTest(change=change):
+                original = self.page
+                self.page = dict(original, **change)
+                self.set_web_results([self.row])
+                with self.assertRaises(ClientNotFoundError) as failure:
+                    self.client.location_search_pk(6889842)
+                self.assertIs(failure.exception, self.error)
+                self.assertEqual(self.client.public_doc_id_graphql_request.call_count, 1)
+                self.page = original
+
+    def test_legacy_404_without_web_session_is_preserved(self):
+        self.setup_web_recovery()
+        self.set_web_results([self.row])
+        self.client.inject_sessionid_to_public.return_value = False
+        with self.assertRaises(ClientNotFoundError) as failure:
+            self.client.location_search_pk(6889842)
+        self.assertIs(failure.exception, self.error)
+        self.client.public_doc_id_graphql_request.assert_not_called()
+
+    def test_web_recovery_uses_the_linked_facebook_page_as_external_identity(self):
+        self.setup_web_recovery()
+        for page_id in ("42", 42):
+            with self.subTest(page_id=page_id):
+                self.set_web_results([dict(self.row, best_page_fbid=page_id)])
+                location = self.client.location_search_pk(6889842)
+                self.assertEqual(location.pk, 6889842)
+                self.assertEqual(location.external_id, 42)
+                self.assertEqual(location.external_id_source, "facebook_places")
+                self.assertEqual(location.phone, "venue phone")
+                payload = json.loads(self.client.location_build(location))
+                self.assertEqual(payload["facebook_places_id"], 42)
+                self.assertEqual(payload["external_source"], "facebook_places")

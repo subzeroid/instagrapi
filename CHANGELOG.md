@@ -2,6 +2,12 @@
 
 Earlier release notes are available in [GitHub Releases](https://github.com/subzeroid/instagrapi/releases).
 
+## Unreleased
+
+### Fixed
+
+- Recover an incomplete place identity after a legacy location search returns HTTP 404. With a saved session, exact-PK lookup checks the place's web page and editor search before using a linked Facebook page ID or Meta place ID.
+
 ## 3.2.24 — 2026-11-30
 
 ### Fixed
