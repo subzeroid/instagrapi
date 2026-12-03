@@ -1288,8 +1288,14 @@ when <code>location_build()</code> or <code>location_complete()</code> resolves 
 coordinates in private info stay <code>None</code>. Incomplete private
 identity still uses the existing name-search fallback. <code>location_search_name()</code>
 calls legacy <code>top_search()</code> and can raise <code>ClientNotFoundError</code> on HTTP 404.
-The same error can propagate when <code>location_search_pk()</code> falls back to
-name search. Use <code>fbsearch_places()</code> for mobile place search.</p>
+With a saved session, if the legacy search returns 404 for an exact private PK
+that has neither an external ID nor a source, <code>location_search_pk()</code> checks the
+place's web page and the web editor's place search. It accepts a single result
+with the same place PK, name and nearby coordinates. The returned location keeps
+its PK and uses the linked Facebook page ID with source <code>facebook_places</code> when
+available. Otherwise it uses the matched Meta ID with source <code>meta_places</code>.
+If no such match appears,
+the original 404 propagates. Use <code>fbsearch_places()</code> for mobile place search.</p>
 <p>Example:</p>
 <div class="highlight"><pre><span></span><code><span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn">instagrapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">Client</span>
 
