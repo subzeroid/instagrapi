@@ -4,6 +4,8 @@ Earlier release notes are available in [GitHub Releases](https://github.com/subz
 
 ## Unreleased
 
+## 3.2.25 — 2026-12-04
+
 ### Fixed
 
 - Recover an incomplete place identity after a legacy location search returns HTTP 404. With a saved session, exact-PK lookup checks the place's web page and editor search before using a linked Facebook page ID or Meta place ID.
