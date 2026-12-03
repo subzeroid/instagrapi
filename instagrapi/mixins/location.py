@@ -1,13 +1,18 @@
 import base64
 import json
-from typing import List, Literal, Tuple
+from typing import List, Literal, Optional, Tuple, TypeGuard
 
-from instagrapi.exceptions import LocationNotFound, WrongCursorError
+from instagrapi.exceptions import ClientNotFoundError, LocationNotFound, WrongCursorError
 from instagrapi.extractors import extract_guide_v1, extract_location, extract_media_v1
 from instagrapi.types import Guide, Location, Media
+from instagrapi.utils.serialization import json_value
 
 tab_keys_v1 = ("ranked", "recent")
 LocationTab = Literal["ranked", "recent"]
+
+
+def _valid_coordinate(value: object, limit: int) -> TypeGuard[float]:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and -limit <= value <= limit
 
 
 class LocationMixin:
@@ -91,10 +96,91 @@ class LocationMixin:
             and info.external_id_source
         ):
             return info
-        for location in self.location_search_name(info.name):
+        try:
+            locations = self.location_search_name(info.name)
+        except ClientNotFoundError as error:
+            if (
+                error.code != 404
+                or str(info.pk) != location_pk
+                or not info.name
+                or info.external_id is not None
+                or info.external_id_source is not None
+                or not self.inject_sessionid_to_public()
+            ):
+                raise
+            recovered = self._location_from_web_place(info)
+            if recovered is None:
+                raise
+            return recovered
+        for location in locations:
             if str(location.pk) == location_pk:
                 return location
         return info
+
+    def _location_from_web_place(self, info: Location) -> Optional[Location]:
+        """Resolve a place against its permalink and the web editor's place search."""
+        page = self.public_doc_id_graphql_request(
+            "28572807415659320",
+            {"location_id_str": str(info.pk), "show_nearby": False},
+            referer=f"https://www.instagram.com/explore/locations/{info.pk}/",
+            url=self.GRAPHQL_PUBLIC_WEB_API_URL,
+            include_lsd=True,
+            include_fb_dtsg=True,
+            headers={"X-FB-Friendly-Name": "PolarisExploreLocationsContainerQuery"},
+        )
+        place = json_value(page, "xdt_location_get_web_info", "native_location_data", "location_info")
+        if (
+            not isinstance(place, dict)
+            or str(place.get("location_id")) != str(info.pk)
+            or place.get("name") != info.name
+        ):
+            return None
+        lat, lng = place.get("lat"), place.get("lng")
+        if not (_valid_coordinate(lat, 90) and _valid_coordinate(lng, 180)):
+            return None
+
+        search = self.public_doc_id_graphql_request(
+            "39936483222632937",
+            {"request": {"latitude": lat, "longitude": lng, "search_query": info.name}},
+            referer="https://www.instagram.com/",
+            url=self.GRAPHQL_PUBLIC_WEB_API_URL,
+            include_lsd=True,
+            include_fb_dtsg=True,
+            headers={"X-FB-Friendly-Name": "PolarisAPILocationSearchQuery"},
+        )
+        rows = json_value(search, "ig_place_search", "meta_places")
+        if not isinstance(rows, list):
+            return None
+        matches = [row for row in rows if isinstance(row, dict) and str(row.get("id")) == str(info.pk)]
+        if len(matches) != 1:
+            return None
+        row = matches[0]
+        if row.get("name") != info.name:
+            return None
+        row_lat, row_lng = row.get("latitude"), row.get("longitude")
+        if not (_valid_coordinate(row_lat, 90) and _valid_coordinate(row_lng, 180)):
+            return None
+        if abs(row_lat - lat) >= 0.001 or abs(row_lng - lng) >= 0.001:
+            return None
+        # The editor uses the linked Facebook page when present. Its ID can differ from the place PK.
+        page_id = row.get("best_page_fbid")
+        if page_id is not None and type(page_id) not in (str, int):
+            return None
+        external_id, source = info.pk, "meta_places"
+        if page_id not in (None, "", 0, "0"):
+            digits = str(page_id)
+            if not (digits.isascii() and digits.isdecimal()):
+                return None
+            try:
+                external_id = int(digits)
+            except ValueError:
+                return None
+            if external_id <= 0:
+                return None
+            source = "facebook_places"
+        return info.model_copy(
+            update={"lat": row_lat, "lng": row_lng, "external_id": external_id, "external_id_source": source}
+        )
 
     def location_complete(self, location: Location) -> Location:
         """
