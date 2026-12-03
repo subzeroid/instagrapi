@@ -37,12 +37,13 @@ if [[ "${NEW_VERSION}" == "false" ]]; then
   fi
   echo "mike deploy \"${VERSION_NAME}\""
   mike deploy "${VERSION_NAME}"
-elif [[ "${GITHUB_EVENT_NAME:-}" != "release" ]]; then
-  echo "::error::new_version can only be used for release events."
-  exit 1
 else
-  # drop leading "v" from tag name to have just the version number
-  "${GITHUB_ACTION_PATH}/update_docs_for_version.sh" "${RELEASE_TAG:1}"
+  case "${GITHUB_EVENT_NAME:-}:${GITHUB_REF_TYPE:-}" in
+    release:*) tag="${VERSION_NAME:-${RELEASE_TAG:-}}" ;;
+    push:tag) tag="${GITHUB_REF_NAME}" ;;
+    *) echo "::error::Versioned docs require a release or tag push."; exit 1 ;;
+  esac
+  python "${GITHUB_ACTION_PATH}/update_docs_for_version.py" "${tag#v}"
 fi
 push_gh_pages
 echo "::endgroup::"

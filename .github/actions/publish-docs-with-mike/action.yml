@@ -11,9 +11,8 @@ inputs:
     default: ""
   new_version:
     description: |
-      If true, publish a new docs version. If an existing version uses the alias/tile "latest",
-      update the records so that the new version becomes the latest version.
-      If version_name is given, that value will be used. Otherwise the release tag will be used.
+      Publish docs for the pushed tag or release. Move latest forward when the
+      version is newer. On release events, version_name can override the tag.
     required: false
     default: "false"
   commit_user_name:
