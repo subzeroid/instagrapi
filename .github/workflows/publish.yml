@@ -18,7 +18,7 @@ name: Publish to PyPI
 #   1. Bump version in pyproject.toml
 #   2. Commit and push to master
 #   3. git tag X.Y.Z && git push origin X.Y.Z
-#   4. This workflow builds, publishes to PyPI, and creates a GitHub Release.
+#   4. This workflow publishes to PyPI, creates a GitHub Release, and publishes versioned docs.
 #
 # Security note: tag-name (github.ref_name) is constrained by the trigger
 # regex below to digits/dots only, so it is safe to interpolate. All other
@@ -97,3 +97,30 @@ jobs:
             "dist/instagrapi-$TAG.tar.gz" \
             --title "$TAG" \
             --generate-notes
+
+  publish-docs:
+    name: Publish versioned documentation
+    needs: publish-pypi
+    runs-on: ubuntu-latest
+    concurrency:
+      group: gh-pages-writers
+      queue: max
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: ./.github/actions/install-dependencies
+        with:
+          test: "true"
+      - uses: ./.github/actions/publish-docs-with-mike
+        with:
+          new_version: "true"
+      # A gh-pages push made by GITHUB_TOKEN does not trigger a Pages build.
+      - name: Request GitHub Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
