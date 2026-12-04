@@ -175,28 +175,17 @@ class PublicRequestMixin:
 
     def _configure_public_session_retry(self):
         if self.public_transport == "curl":
-            try:
-                from curl_adapter import CurlCffiAdapter
-            except ImportError as exc:
-                raise RuntimeError(
-                    "curl public transport requires the optional curl extra: pip install instagrapi[curl]"
-                ) from exc
-            try:
-                from curl_cffi.requests.impersonate import resolve_latest_browser_type as normalize_browser_type
-            except ImportError:
-                from curl_cffi.requests.impersonate import normalize_browser_type
+            from instagrapi.public_curl import PublicCurlAdapter
 
-            class BrowserCurlAdapter(CurlCffiAdapter):
-                def set_curl_options(self, curl, *args, **kwargs):
-                    super().set_curl_options(curl, *args, **kwargs)
-                    # curl-adapter disables browser defaults; public web GraphQL requires them.
-                    curl.impersonate(normalize_browser_type(self.impersonate_browser_type), default_headers=True)
-
-            adapter = BrowserCurlAdapter(impersonate_browser_type=self.public_transport_impersonate)
+            adapter = PublicCurlAdapter(self.public_transport_impersonate)
         else:
             adapter = HTTPAdapter(max_retries=self._build_public_session_retry_strategy())
+        previous = {self.public.adapters.get(prefix) for prefix in ("http://", "https://")}
         self.public.mount("https://", adapter)
         self.public.mount("http://", adapter)
+        for old in previous:
+            if old is not None and old not in self.public.adapters.values():
+                old.close()
 
     def public_head(self, url: str, follow_redirects: bool = False):
         """

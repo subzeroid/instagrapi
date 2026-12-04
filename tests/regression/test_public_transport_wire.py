@@ -17,7 +17,24 @@ PAYLOAD = {"status": "ok", "title": "café"}
 @pytest.fixture(scope="module")
 def public_server():
     class Handler(BaseHTTPRequestHandler):
+        def do_HEAD(self):
+            self.send_response(302 if self.path == "/redirect" else 200)
+            if self.path == "/redirect":
+                self.send_header("Location", "/cookies")
+                self.send_header("Set-Cookie", "fixture=hello; Path=/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
         def do_GET(self):
+            if self.path == "/cookies" or self.path.startswith("http://fixture.invalid/"):
+                body = json.dumps({"cookies": self.headers.get("Cookie"), "path": self.path}).encode()
+                self.send_response(200)
+                self.send_header("Set-Cookie", "next_cookie=1; Path=/")
+                self.send_header("Content-Disposition", 'inline; filename="меню.pdf"'.encode().decode("latin-1"))
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.path == "/browser-headers":
                 body = json.dumps({"browser_headers": "Sec-Fetch-Mode" in self.headers}).encode()
                 self.send_response(200)
@@ -54,17 +71,10 @@ def public_server():
 
 
 @pytest.fixture
-def curl_adapter():
-    # Default installations must remain usable without the optional extra.
-    return pytest.importorskip("curl_adapter")
-
-
-@pytest.fixture
-def curl_client(curl_adapter):
+def curl_client():
     client = Client(public_transport="curl")
     client.public.trust_env = False
     try:
-        assert isinstance(client.public.get_adapter("http://"), curl_adapter.CurlCffiAdapter)
         yield client
     finally:
         client.public.close()
@@ -95,7 +105,7 @@ def test_public_curl_sends_browser_headers(curl_client, public_server):
     }
 
 
-def test_public_curl_browser_alias_sends_browser_headers(curl_adapter, public_server):
+def test_public_curl_browser_alias_sends_browser_headers(public_server):
     client = Client(public_transport="curl", public_transport_impersonate="chrome")
     client.public.trust_env = False
     try:
@@ -105,3 +115,18 @@ def test_public_curl_browser_alias_sends_browser_headers(curl_adapter, public_se
     finally:
         client.public.close()
         client.private.close()
+
+
+def test_cookies_head_redirect_and_header_bytes(curl_client, public_server):
+    redirect = curl_client.public_head(public_server + "/redirect")
+    assert redirect.status_code == 302
+    assert curl_client.public_head(public_server + "/redirect", follow_redirects=True).status_code == 200
+    with curl_client.public.get(public_server + "/cookies", stream=True, timeout=5) as response:
+        assert response.json()["cookies"] == "fixture=hello"
+        assert response.headers["Content-Disposition"].encode("latin-1") == 'inline; filename="меню.pdf"'.encode()
+    assert curl_client.public.cookies.get("next_cookie") == "1"
+
+
+def test_public_proxy_routes_request(curl_client, public_server):
+    response = curl_client.public.get("http://fixture.invalid/routed", proxies={"http": public_server}, timeout=5)
+    assert response.json()["path"] == "http://fixture.invalid/routed"

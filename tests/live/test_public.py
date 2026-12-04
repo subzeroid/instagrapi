@@ -5,7 +5,7 @@ from tests.helpers import *
 class PublicTransportLiveTestCase(unittest.TestCase):
     def test_curl_public_transport_user_info_by_username_gql(self):
         try:
-            import curl_adapter  # noqa: F401
+            import curl_cffi  # noqa: F401
         except ImportError:
             self.skipTest("instagrapi[curl] is required for curl public transport live tests")
 

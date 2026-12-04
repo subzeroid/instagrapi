@@ -67,9 +67,7 @@ Issues = "https://github.com/subzeroid/instagrapi/issues"
 Guides = "https://instagrapi.com/guides/"
 
 [project.optional-dependencies]
-curl = [
-    "curl-adapter>=1.2.3",
-]
+curl = ["brotli"]  # Keep Brotli response decoding for existing [curl] installations.
 video = [
     # MoviePy 2.2.1 still declares pillow<12, while instagrapi requires Pillow 13.0.0
     # for security fixes. Install MoviePy itself with --no-deps after this extra.

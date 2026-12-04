@@ -213,14 +213,14 @@ jobs:
           DEPENDENCIES: ${{ matrix.dependencies }}
         run: |
           if [ "$DEPENDENCIES" = minimum ]; then
-            python -m pip install ".[curl]" pytest "urllib3>=2.8.0" "curl-adapter==1.2.3" "curl_cffi==0.15.0"
+            python -m pip install ".[curl]" pytest "urllib3>=2.8.0" "curl_cffi==0.15.0"
           else
             python -m pip install ".[curl]" pytest "urllib3>=2.8.0"
           fi
           python -m pip check
       - name: Check public curl response bodies on loopback
         run: |
-          python -c "import curl_adapter"
+          python -c "import importlib.util; assert importlib.util.find_spec('curl_adapter') is None"
           python -m pytest -q tests/regression/test_public_transport.py tests/regression/test_public_transport_wire.py
 
   build-docs:
