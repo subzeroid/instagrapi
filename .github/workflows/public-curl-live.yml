@@ -1,0 +1,101 @@
+name: Public curl live check
+on:
+  push:
+    branches: [ci/public-curl-live-20261204-204012]
+permissions:
+  contents: read
+jobs:
+  public-get:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      SDK: instagrapi
+      CANDIDATE: daecf3f0c83903e2e24dac707260aea18e4754bf
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: daecf3f0c83903e2e24dac707260aea18e4754bf
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install candidate wheel
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          python -m pip wheel --no-deps . --wheel-dir "$RUNNER_TEMP/dist"
+          wheel=("$RUNNER_TEMP"/dist/*.whl)
+          python -m pip install "${wheel[0]}[curl]" "curl_cffi==0.17.0"
+          python -m pip check
+      - name: Fetch Instagram home page once
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
+          python -I - <<'PYTHON'
+          from pathlib import Path
+          import asyncio, importlib, importlib.util, inspect, json, os, re, sys, zipfile
+          from importlib.metadata import version
+          sdk = os.environ["SDK"]
+          url = "https://www.instagram.com/"
+          async def main():
+              mod = importlib.import_module(sdk)
+              installed = Path(mod.__file__).resolve().parent
+              workspace = Path(os.environ["GITHUB_WORKSPACE"])
+              assert not installed.is_relative_to(workspace)
+              wheel, = Path(os.environ["RUNNER_TEMP"], "dist").glob("*.whl")
+              with zipfile.ZipFile(wheel) as archive:
+                  files = [p for p in archive.namelist() if p.startswith(sdk + "/") and not p.endswith("/")]
+                  for p in files:
+                      assert archive.read(p) == (installed.parent / p).read_bytes() == (workspace / p).read_bytes()
+              assert importlib.util.find_spec("curl_adapter") is None and version("curl_cffi") == "0.17.0"
+              client = mod.Client(public_transport="curl")
+              sync = sdk == "instagrapi"
+              session = client.public if sync else client.public._client
+              session.trust_env = False
+              assert not session.proxies
+              adapter = session.get_adapter(url)
+              assert type(adapter).__module__ == sdk + ".public_curl"
+              send = adapter.send
+              calls = 0
+              def counted(request, **kwargs):
+                  nonlocal calls
+                  assert request.url == url and request.method == "GET" and calls == 0
+                  assert kwargs["verify"] is True and not kwargs.get("proxies")
+                  assert not any(h in request.headers for h in ("Authorization", "Cookie"))
+                  calls += 1
+                  return send(request, **kwargs)
+              adapter.send = counted
+              response = None
+              outcome = {"candidate": os.environ["CANDIDATE"], "target": url, "sdk": sdk, "matched_files": len(files)}
+              try:
+                  call = client.public.get(url, timeout=(10, 20), allow_redirects=False)
+                  response = await call if inspect.isawaitable(call) else call
+                  body = response.content
+                  mime = response.headers.get("Content-Type", "").partition(";")[0].lower()
+                  outcome.update(status=response.status_code, mime=mime, decoded_bytes=len(body),
+                                 html=bool(re.search(br"<html\b", body, re.I)), instagram=b"instagram" in body.lower())
+                  assert calls == 1 and response.status_code == 200 and mime == "text/html" and outcome["html"] and outcome["instagram"]
+              except Exception as exc:
+                  outcome["error"] = type(exc).__name__
+                  err = exc
+                  while err is not None:
+                      if getattr(err, "code", None):
+                          outcome["curl_code"] = int(err.code)
+                          break
+                      err = err.__cause__
+                  raise SystemExit(1) from None
+              finally:
+                  outcome["dispatches"] = calls
+                  print("LIVE_RESULT", json.dumps(outcome, sort_keys=True), flush=True)
+                  if response is not None:
+                      response.close()
+                  if sync:
+                      for s in (client.public, client.private, client.graphql):
+                          s.close()
+                  else:
+                      for s in (client.public, client.private, client.graphql):
+                          await s._close()
+          asyncio.run(main())
+          PYTHON
