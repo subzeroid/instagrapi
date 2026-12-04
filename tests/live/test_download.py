@@ -11,7 +11,7 @@ from tests.helpers import *
 class ClientPhotoDownloadLiveTestCase(unittest.TestCase):
     def photo_clients(self):
         try:
-            import curl_adapter  # noqa: F401
+            import curl_cffi  # noqa: F401
         except ImportError:
             pass
         else:

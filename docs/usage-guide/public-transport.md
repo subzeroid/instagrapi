@@ -10,15 +10,11 @@ transport-level retry behavior.
 
 The public transport option is exposed as `PublicTransport = Literal["requests", "curl"]`.
 
-For public web endpoints that are sensitive to browser TLS fingerprints, you can install the optional curl transport:
+The public curl transport uses the bundled SDK integration with `curl_cffi`. Existing
+`pip install "instagrapi[curl]"` commands also install Brotli response decoding.
 
-```bash
-pip install "instagrapi[curl]"
-```
+Select the transport when constructing the client.
 
-The curl extra requires `curl-adapter>=1.2.3` for compatibility with urllib3 2.8. If an existing environment has an older adapter, upgrade it with `pip install --upgrade "curl-adapter>=1.2.3"`.
-
-Then opt in explicitly:
 
 ```python
 from instagrapi import Client

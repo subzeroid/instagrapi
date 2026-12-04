@@ -32,7 +32,7 @@ pip install instagrapi
 
 Private mobile requests use HTTP/2 through `curl_cffi`, included in the standard installation. `Client()` needs no transport argument, and `login()` uses CAA directly. The previous login remains available as `login_legacy()`. See the [login migration guide](docs/usage-guide/login-migration.md).
 
-Optional public web TLS impersonation is available as an extra:
+The public curl transport uses `curl_cffi`. For Brotli decoding, install the curl extra.
 
 ```bash
 pip install "instagrapi[curl]"
