@@ -4,6 +4,12 @@ Earlier release notes are available in [GitHub Releases](https://github.com/subz
 
 ## Unreleased
 
+## 3.2.26 — 2026-12-05
+
+### Changed
+
+- The public curl transport now uses the SDK’s own Requests adapter backed by `curl_cffi`. Existing `pip install "instagrapi[curl]"` installations and `Client(public_transport="curl")` calls continue to work without the external `curl-adapter` package.
+
 ## 3.2.25 — 2026-12-04
 
 ### Fixed
