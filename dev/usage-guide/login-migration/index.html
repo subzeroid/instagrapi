@@ -1560,7 +1560,7 @@
 <p>Downloading the latest diagnostic script does not upgrade the installed package or change its login flow. Use it with a package exposing the existing CAA helpers; older installed parsers may provide less structural information or set <code>inspection_error</code>. Keep the package version in the report when comparing results.</p>
 <h2 id="installation-requirements">Installation requirements</h2>
 <p>Private HTTP/2 requires <code>curl_cffi&gt;=0.15.0</code> and libcurl 8.10 or newer. <code>curl_cffi</code> normally supplies libcurl in its wheels; a system <code>curl</code> executable and the Python <code>h2</code> package are not required for this transport. A compatible wheel or a supported native build is required for your platform. Android/Termux has not been verified.</p>
-<p>The optional <code>instagrapi[curl]</code> extra remains available for public web browser impersonation through <code>curl-adapter</code>. It is not required for private HTTP/2. See <a href="../interactions/#private-http2-transport">private HTTP/2 transport</a> for TLS, proxy and timeout behavior.</p>
+<p>The optional <code>instagrapi[curl]</code> extra remains available for public web browser impersonation through <code>curl_cffi</code>. It is not required for private HTTP/2. See <a href="../interactions/#private-http2-transport">private HTTP/2 transport</a> for TLS, proxy and timeout behavior.</p>
 <h3 id="retained-caa-evidence-after-a-fallback-error">Retained CAA evidence after a fallback error</h3>
 <p>When an initial CAA response does not establish a session and the existing
 legacy fallback raises <code>ClientError</code>, the same exception retains
