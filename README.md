@@ -15,6 +15,7 @@ Fast and effective unofficial Instagram API wrapper for Python.
 Private API automation is fragile in production because account trust, proxies, device state, challenges, and rate limits can change independently of the library.
 For account-owned business workflows, prefer official Instagram APIs where they cover your use case.
 For production private API infrastructure, a hosted provider such as [HikerAPI](https://hikerapi.com/) may be a better fit than maintaining accounts, proxies, and challenge handling yourself.
+For App Store and Google Play data — reviews, ratings, store rankings, keyword ranks, privacy labels — see [ASORadar](https://asoradar.com/p/uvk81hkb), one REST API for both stores with identical request and response shapes.
 
 The instagrapi project is best suited for testing, research, and controlled internal automation.
 
@@ -349,6 +350,7 @@ Related services:
 * [Cloqly](https://cloqly.com/register?ref=58dbf70f) for premium rotating proxies and stable automation traffic
 * [DataLikers](https://datalikers.com/p/S9Lv5vBy) for Instagram MCP, Cache API, and datasets
 * [LamaTok](https://lamatok.com/p/B9ScEYIQ) for TikTok API access, automation, and data workflows
+* [ASORadar](https://asoradar.com/p/uvk81hkb) for App Store and Google Play data — reviews, rankings, keyword ranks, and privacy labels in one API
 * [InstaSurfBot](https://t.me/InstaSurfBot) for downloading Instagram media in Telegram
 * [OSINTagramBot](https://t.me/OSINTagramBot) for Instagram OSINT in Telegram
 * [insto](https://github.com/subzeroid/insto) for interactive Instagram OSINT from the terminal (HikerAPI or aiograpi backend)
