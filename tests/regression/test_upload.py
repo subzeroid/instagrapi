@@ -3314,6 +3314,28 @@ class UploadRegressionTestCase(unittest.TestCase):
 
         self._assert_crop_thumbnail_closes_images(igtv_mixin)
 
+    def test_crop_thumbnail_does_not_pad_tall_images(self):
+        import instagrapi.mixins.clip as clip_mixin
+        import instagrapi.mixins.igtv as igtv_mixin
+
+        cases = (
+            ((1080, 2400), (1080, 2400)),
+            ((1080, 1920), (1078, 1920)),
+            ((1080, 1080), (606, 1080)),
+            ((1920, 1080), (606, 1080)),
+        )
+        for module in (clip_mixin, igtv_mixin):
+            for size, expected_size in cases:
+                with self.subTest(module=module.__name__, size=size), tempfile.TemporaryDirectory() as tmpdir:
+                    path = Path(tmpdir) / "thumb.png"
+                    Image.new("RGB", size, "white").save(path)
+
+                    self.assertTrue(module.crop_thumbnail(path))
+
+                    with Image.open(path) as cropped:
+                        self.assertEqual(cropped.size, expected_size)
+                        self.assertEqual(cropped.convert("L").getextrema(), (255, 255))
+
     def test_video_story_sticker_ids_include_all_stickers(self):
         client = self.build_client()
 
