@@ -41,7 +41,8 @@ jobs:
         with:
           test: "true"
       - name: Run pip-audit
-        run: pip-audit --strict --progress-spinner off .
+        # TODO: Remove this ignore once a Pillow release fixes CVE-2026-137940.
+        run: pip-audit --strict --progress-spinner off --ignore-vuln CVE-2026-137940 .
 
   lint:
     runs-on: ubuntu-latest
