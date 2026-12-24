@@ -6,6 +6,7 @@
 
 import json
 import socketserver
+import struct
 import subprocess
 import sys
 import threading
@@ -19,7 +20,7 @@ from h2.config import H2Configuration
 from h2.connection import H2Connection
 from h2.events import DataReceived, RemoteSettingsChanged, SettingsAcknowledged, StreamEnded
 from hpack import Encoder
-from hyperframe.frame import Frame, PushPromiseFrame, SettingsFrame
+from hyperframe.frame import Frame, PushPromiseFrame
 
 from tests.regression.test_utls_transport_wire import lab as lab
 from tests.regression.test_utls_transport_wire import library_path as library_path
@@ -103,9 +104,13 @@ def test_native_peer_frame_size_validation_prevents_empty_continuation_loop(libr
                     else:
                         return
                     observed["bodies"].append(bytes(body))
-                    setting = SettingsFrame()
-                    setting.settings[5] = frame_size
-                    conn.sendall(setting.serialize())
+                    # Send the SETTINGS frame as raw bytes so hyperframe's validation
+                    # does not reject the intentionally invalid frame sizes.
+                    settings_payload = struct.pack(">HI", 5, frame_size)
+                    settings_frame = (
+                        len(settings_payload).to_bytes(3, "big") + b"\x04\x00\x00\x00\x00\x00" + settings_payload
+                    )
+                    conn.sendall(settings_frame)
                     observed["sent_setting"] = True
                     for _ in range(64):
                         header = read_exact(conn, 9)
