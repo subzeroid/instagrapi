@@ -1,5 +1,5 @@
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -214,9 +214,14 @@ def read_video_metadata_with_moviepy(path: Path) -> VideoMetadata:
 
 def read_video_metadata_with_fallback(path: Path) -> VideoMetadata:
     try:
-        return read_video_metadata(path)
+        metadata = read_video_metadata(path)
     except Exception:
         return read_video_metadata_with_moviepy(path)
+    if not metadata.duration:
+        # Fragmented MP4 files can store 0 here and keep the real duration in the fragments.
+        # Keep the size from the MP4 header, it includes the track rotation.
+        return replace(metadata, duration=read_video_metadata_with_moviepy(path).duration)
+    return metadata
 
 
 def generate_video_thumbnail(

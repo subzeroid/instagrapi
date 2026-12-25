@@ -76,6 +76,27 @@ def _write_real_mp4(folder: Path, name: str = "source.mp4", duration: float = 4.
     return path
 
 
+def _write_fragmented_mp4(folder: Path, name: str = "fragmented.mp4", duration: float = 4.0) -> Path:
+    path = folder / name
+    subprocess.run(
+        [
+            _ffmpeg_exe(),
+            "-y",
+            "-i",
+            str(_write_real_mp4(folder, duration=duration)),
+            "-c",
+            "copy",
+            "-movflags",
+            "frag_keyframe+empty_moov",
+            str(path),
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=True,
+    )
+    return path
+
+
 def _write_wide_panel_mp4(folder: Path, name: str = "wide-source.mp4", duration: float = 2.0) -> Path:
     path = folder / name
     subprocess.run(
@@ -162,6 +183,42 @@ class VideoMetadataRegressionTestCase(unittest.TestCase):
         self.assertEqual(igtv_result[0], thumbnail)
         self.assertEqual(igtv_result[1:3], (720, 1280))
         self.assertAlmostEqual(igtv_result[3], 3.5)
+
+    def test_analyze_video_reads_fragmented_mp4_duration(self):
+        import instagrapi.mixins.clip as clip_mixin
+        import instagrapi.mixins.igtv as igtv_mixin
+        import instagrapi.mixins.video as video_mixin
+        from instagrapi.utils.video import read_video_metadata
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmpdir = Path(tmpdir)
+            path = _write_fragmented_mp4(tmpdir)
+            thumbnail = tmpdir / "thumb.jpg"
+            thumbnail.write_bytes(b"thumbnail")
+            self.assertEqual(read_video_metadata(path).duration, 0)
+            video_result = video_mixin.analyze_video(path, thumbnail=thumbnail)
+            clip_result = clip_mixin.analyze_video(path, thumbnail=thumbnail)
+            igtv_result = igtv_mixin.analyze_video(path, thumbnail=thumbnail)
+
+        self.assertEqual(video_result[0:2], (640, 360))
+        self.assertAlmostEqual(video_result[2], 4.0, delta=0.25)
+        self.assertEqual(clip_result[1:3], (640, 360))
+        self.assertAlmostEqual(clip_result[3], 4.0, delta=0.25)
+        self.assertEqual(igtv_result[1:3], (640, 360))
+        self.assertAlmostEqual(igtv_result[3], 4.0, delta=0.25)
+
+    def test_zero_mp4_duration_without_moviepy_reports_ffmpeg_fix(self):
+        import instagrapi.mixins.video as video_mixin
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "zero-duration.mp4"
+            path.write_bytes(_sample_mp4(duration=0))
+            with self.block_moviepy_imports(ImportError("no moviepy")):
+                with self.assertRaises(RuntimeError) as ctx:
+                    video_mixin.analyze_video(path, thumbnail=Path("thumb.jpg"))
+
+        self.assertIn("Could not read video metadata", str(ctx.exception))
+        self.assertIn("IMAGEIO_FFMPEG_EXE", str(ctx.exception))
 
     def test_missing_thumbnail_reports_ffmpeg_fix(self):
         import instagrapi.mixins.video as video_mixin
