@@ -17,7 +17,13 @@ def _box(name: str, payload: bytes) -> bytes:
     return struct.pack(">I4s", len(payload) + 8, name.encode("ascii")) + payload
 
 
-def _sample_mp4(width: int = 720, height: int = 1280, duration: float = 3.5) -> bytes:
+def _sample_mp4(
+    width: int = 720,
+    height: int = 1280,
+    duration: float = 3.5,
+    matrix: tuple[int, int, int, int] = (1, 0, 0, 1),
+    tkhd_version: int = 0,
+) -> bytes:
     timescale = 1000
     duration_units = int(duration * timescale)
     ftyp = _box("ftyp", b"isom\x00\x00\x00\x01isommp42")
@@ -26,11 +32,14 @@ def _sample_mp4(width: int = 720, height: int = 1280, duration: float = 3.5) -> 
         "mvhd",
         b"\x00\x00\x00\x00" + b"\x00" * 8 + struct.pack(">II", timescale, duration_units),
     )
-    tkhd_payload = bytearray(84)
-    tkhd_payload[0] = 0
+    size_offset = 88 if tkhd_version == 1 else 76
+    tkhd_payload = bytearray(size_offset + 8)
+    tkhd_payload[0] = tkhd_version
     tkhd_payload[3] = 3
-    struct.pack_into(">I", tkhd_payload, 76, width << 16)
-    struct.pack_into(">I", tkhd_payload, 80, height << 16)
+    a, b, c, d = (value << 16 for value in matrix)
+    struct.pack_into(">9i", tkhd_payload, size_offset - 36, a, b, 0, c, d, 0, 0, 0, 1 << 30)
+    struct.pack_into(">I", tkhd_payload, size_offset, width << 16)
+    struct.pack_into(">I", tkhd_payload, size_offset + 4, height << 16)
     tkhd = _box("tkhd", bytes(tkhd_payload))
     mdhd = _box(
         "mdhd",
@@ -137,6 +146,24 @@ class VideoMetadataRegressionTestCase(unittest.TestCase):
         self.assertEqual(metadata.width, 720)
         self.assertEqual(metadata.height, 1280)
         self.assertAlmostEqual(metadata.duration, 3.5)
+
+    def test_mp4_metadata_parser_applies_track_rotation(self):
+        from instagrapi.utils.video import read_video_metadata
+
+        cases = {
+            "0": ((1, 0, 0, 1), (1920, 1080)),
+            "90": ((0, 1, -1, 0), (1080, 1920)),
+            "180": ((-1, 0, 0, -1), (1920, 1080)),
+            "270": ((0, -1, 1, 0), (1080, 1920)),
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "rotated.mp4"
+            for tkhd_version in (0, 1):
+                for rotation, (matrix, expected_size) in cases.items():
+                    with self.subTest(rotation=rotation, tkhd_version=tkhd_version):
+                        path.write_bytes(_sample_mp4(1920, 1080, matrix=matrix, tkhd_version=tkhd_version))
+                        metadata = read_video_metadata(path)
+                        self.assertEqual((metadata.width, metadata.height), expected_size)
 
     def test_analyze_video_with_thumbnail_does_not_import_moviepy(self):
         import instagrapi.mixins.clip as clip_mixin
