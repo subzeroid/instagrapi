@@ -1368,7 +1368,8 @@ def crop_thumbnail(path: Path) -> bool:
     """
     with Image.open(str(path)) as im:
         width, height = im.size
-        offset = (height / 1.78) / 2
+        # Taller than 9:16: keep the full width, a wider box would add black bars
+        offset = min(width, height / 1.78) / 2
         center = width / 2
         # Crop the center of the image
         cropped = im.crop((center - offset, 0, center + offset, height))
