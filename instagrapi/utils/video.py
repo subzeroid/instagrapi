@@ -112,6 +112,11 @@ def _parse_tkhd(data: bytes) -> tuple[Optional[int], Optional[int]]:
     height = round(height_fixed / 65536)
     if width <= 0 or height <= 0:
         return None, None
+    # The size is stored before rotation. The transform matrix (a, b, u, c, d, ...) sits right before it.
+    a, b, _, c, d = struct.unpack_from(">5i", data, offset - 36)
+    if a == 0 and d == 0 and b != 0 and c != 0:
+        # Rotated by 90 or 270 degrees.
+        return height, width
     return width, height
 
 
