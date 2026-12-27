@@ -728,10 +728,14 @@ Timeline helpers:
 
 Create cutout stickers from photos for use in Direct Messages.
 
+`video_upload_to_cutout_sticker` creates a **static** sticker from the middle frame of a video (requires MoviePy). The cutout endpoint rejects video uploads, and Instagram flattens `photo_rupload` uploads, animated WebP included, into a single frame, so animated stickers are not supported. Frames outside the 4:5 to 1.91:1 aspect ratio range are center-cropped.
+
 | Method                                                                                      | Return | Description
 | ------------------------------------------------------------------------------------------- | ------ | ------------------
 | photo_upload_to_cutout_sticker(path: Path, bypass_ai: bool = True)                          | Media  | Upload photo and create a Cutout Sticker
 | media_configure_to_cutout_sticker(upload_id: str, source_type: str, manual_box: List[float], use_ai_detection: bool, extra_data: Dict) | Media | Configure an uploaded photo as a Cutout Sticker (low-level)
+| video_upload_to_cutout_sticker(path: Path, bypass_ai: bool = True, extra_data: Dict = None) | Media | Create a static Cutout Sticker from a video frame
+| media_delete_cutout_sticker(sticker_pk: str) | bool | Delete a Cutout Sticker
 
 ### Parameters
 
@@ -752,6 +756,10 @@ print(media.dict())
 # Upload a photo and let Instagram AI detect the subject
 media = cl.photo_upload_to_cutout_sticker("photo.jpg", bypass_ai=False)
 print(media.dict())
+
+# Static sticker from a video frame, then delete it
+sticker = cl.video_upload_to_cutout_sticker("video.mp4")
+cl.media_delete_cutout_sticker(sticker.pk)
 ```
 
 ### Modern public media lookup

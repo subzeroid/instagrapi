@@ -1,4 +1,6 @@
 import io
+import subprocess
+import tempfile
 from datetime import datetime, timezone
 from typing import Literal, Union, get_args, get_origin, get_type_hints
 
@@ -2895,6 +2897,102 @@ class UploadRegressionTestCase(unittest.TestCase):
 
         self.assertIsInstance(media, Media)
         self.assertEqual(media.media_type, 1)
+
+    def test_media_delete_cutout_sticker_posts_sticker_id(self):
+        client = self.build_client()
+        client.authorization_data = {"ds_user_id": "1"}
+
+        with mock.patch.object(client, "private_request", return_value={"status": "ok"}) as private_request:
+            self.assertTrue(client.media_delete_cutout_sticker(123))
+
+        private_request.assert_called_once_with("media/delete_cutout_sticker/", {"cutout_sticker_id": "123"})
+
+    def test_cutout_sticker_accepts_live_response_without_user_and_taken_at(self):
+        client = self.build_client()
+        client.username = "example"
+        client.authorization_data = {"ds_user_id": "7"}
+        # Shape returned by media/configure_to_cutout_sticker/ on a real account
+        payload = {
+            "code": "abc",
+            "id": "123_7",
+            "image_versions2": {"candidates": [{"url": "https://example.com/a.webp", "width": 256, "height": 256}]},
+            "media_type": 1,
+            "strong_id__": "123_7",
+            "original_height": 256,
+            "original_width": 256,
+            "pk": 123,
+        }
+
+        with mock.patch.object(client, "private_request", return_value={"status": "ok", "media": payload}):
+            media = client.media_configure_to_cutout_sticker("1")
+
+        self.assertEqual(media.user.pk, "7")
+        self.assertEqual(media.user.username, "example")
+        self.assertEqual(media.media_type, 1)
+        self.assertIsNotNone(media.taken_at)
+
+    def test_video_cutout_sticker_uploads_one_frame_and_removes_it(self):
+        client = self.build_client()
+        uploaded = []
+
+        def rupload(path):
+            uploaded.append((path, path.exists()))
+            return "123", 720, 1280
+
+        with mock.patch("instagrapi.mixins.video.generate_video_thumbnail") as generate:
+            generate.side_effect = lambda video, frame: frame.write_bytes(b"jpg")
+            with mock.patch.object(client, "photo_rupload", side_effect=rupload):
+                with mock.patch.object(client, "media_configure_to_cutout_sticker") as configure:
+                    client.video_upload_to_cutout_sticker(Path("sticker.mp4"), extra_data={"source_type": "camera"})
+
+        frame, existed_during_upload = uploaded[0]
+        self.assertEqual(frame.suffix, ".jpg")
+        self.assertTrue(existed_during_upload)
+        self.assertFalse(frame.exists())
+        configure.assert_called_once_with(
+            "123",
+            manual_box=[0.0, 0.0, 1.0, 1.0],
+            use_ai_detection=False,
+            extra_data={"source_type": "camera"},
+        )
+
+    def test_video_cutout_sticker_uploads_webp_directly_with_ai_detection(self):
+        client = self.build_client()
+
+        with mock.patch("instagrapi.mixins.video.generate_video_thumbnail") as generate:
+            with mock.patch.object(client, "photo_rupload", return_value=("123", 512, 512)) as rupload:
+                with mock.patch.object(client, "media_configure_to_cutout_sticker") as configure:
+                    client.video_upload_to_cutout_sticker(Path("sticker.webp"), bypass_ai=False)
+
+        generate.assert_not_called()
+        rupload.assert_called_once_with(Path("sticker.webp"))
+        configure.assert_called_once_with("123", manual_box=None, use_ai_detection=True, extra_data=None)
+
+    def test_video_cutout_sticker_extracts_a_real_frame(self):
+        try:
+            import imageio_ffmpeg
+            import moviepy  # noqa: F401
+        except ImportError:
+            self.skipTest("MoviePy and imageio_ffmpeg are required to extract a frame")
+        client = self.build_client()
+        sizes = []
+
+        def rupload(path):
+            with Image.open(path) as image:
+                sizes.append(image.size)
+            return "123", 320, 240
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            video = Path(tmpdir) / "video.mp4"
+            command = [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-f", "lavfi"]
+            command += ["-i", "testsrc=s=320x240:r=15:d=1", "-pix_fmt", "yuv420p", str(video)]
+            subprocess.run(command, check=True)
+
+            with mock.patch.object(client, "photo_rupload", side_effect=rupload):
+                with mock.patch.object(client, "media_configure_to_cutout_sticker"):
+                    client.video_upload_to_cutout_sticker(video)
+
+        self.assertEqual(sizes, [(320, 240)])
 
     def test_clip_upload_as_reel_with_music_does_not_mutate_extra_data(self):
         client = self.build_client()
