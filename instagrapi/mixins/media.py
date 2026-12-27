@@ -1959,11 +1959,39 @@ class MediaMixin:
             data["detect_subject"] = "true"
 
         result = self.private_request(url, data)
+        media = result.get("media")
+        if isinstance(media, dict):
+            # This endpoint omits fields that the Media model requires
+            if not media.get("user"):
+                media["user"] = {
+                    "pk": str(self.user_id or 0),
+                    "username": getattr(self, "username", "") or "",
+                }
+            media.setdefault("taken_at", int(time.time()))
         return self._extract_configured_media_or_raise(
             result,
             PrivateError,
             "Cutout sticker upload",
         )
+
+    def media_delete_cutout_sticker(self, sticker_pk: str) -> bool:
+        """
+        Delete a Cutout Sticker.
+
+        Parameters
+        ----------
+        sticker_pk: str
+            Primary key of the sticker (`Media.pk`)
+
+        Returns
+        -------
+        bool
+            A boolean value
+        """
+        assert self.user_id, "Login required"
+        result = self.private_request("media/delete_cutout_sticker/", {"cutout_sticker_id": str(sticker_pk)})
+        self._medias_cache.pop(self.media_pk(str(sticker_pk)), None)
+        return result.get("status") == "ok"
 
     def media_pin(self, media_pk: str, revert: bool = False):
         """

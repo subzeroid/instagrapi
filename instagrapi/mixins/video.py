@@ -37,7 +37,11 @@ from instagrapi.types import (
 from instagrapi.utils.serialization import dumps
 from instagrapi.utils.timing import date_time_original
 from instagrapi.utils.upload import with_coauthor_user_ids
-from instagrapi.utils.video import MOVIEPY_2_INSTALL_MESSAGE, analyze_video_for_upload
+from instagrapi.utils.video import (
+    MOVIEPY_2_INSTALL_MESSAGE,
+    analyze_video_for_upload,
+    generate_video_thumbnail,
+)
 
 
 class DownloadVideoMixin:
@@ -541,17 +545,30 @@ class UploadVideoMixin:
                     )
         raise VideoConfigureError(response=self.last_response, **self.last_json)
 
-    def video_upload_to_cutout_sticker(self, path: Path, bypass_ai: bool = True) -> Media:
+    def video_upload_to_cutout_sticker(
+        self,
+        path: Path,
+        bypass_ai: bool = True,
+        extra_data: Optional[Dict[str, str]] = None,
+    ) -> Media:
         """
-        Upload video and create a Cutout Sticker.
+        Create a static Cutout Sticker from a video.
+
+        The cutout endpoint rejects video uploads, so the middle frame is uploaded
+        with `photo_rupload`. Instagram flattens such uploads, animated WebP included,
+        into a static sticker: the result is not animated.
+        As in other photo uploads, frames outside the 4:5 to 1.91:1 aspect ratio
+        range are center-cropped.
 
         Parameters
         ----------
         path: Path
-            Path to the video file
+            Path to the video file, or to a .webp image
         bypass_ai: bool, optional
-            If True (default), selects full image/video area.
-            If False, relies on Instagram AI cropping.
+            If True (default), selects the full frame.
+            If False, asks Instagram to detect the subject.
+        extra_data: Dict[str, str], optional
+            Dict of extra parameters for the configure request
 
         Returns
         -------
@@ -559,17 +576,19 @@ class UploadVideoMixin:
             An object of Media type (The created sticker)
         """
         path = Path(path)
-        # video_rupload returns (upload_id, width, height, duration, thumbnail)
-        res = self.video_rupload(path)
-        upload_id = res[0]
-
-        manual_box = [0.0, 0.0, 1.0, 1.0] if bypass_ai else None
-        use_ai = not bypass_ai
+        if path.suffix.lower() == ".webp":
+            upload_id = self.photo_rupload(path)[0]
+        else:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                frame = Path(tmpdir) / "frame.jpg"
+                generate_video_thumbnail(path, frame)
+                upload_id = self.photo_rupload(frame)[0]
 
         return self.media_configure_to_cutout_sticker(
             upload_id,
-            manual_box=manual_box,
-            use_ai_detection=use_ai,
+            manual_box=[0.0, 0.0, 1.0, 1.0] if bypass_ai else None,
+            use_ai_detection=not bypass_ai,
+            extra_data=extra_data,
         )
 
     def video_configure(

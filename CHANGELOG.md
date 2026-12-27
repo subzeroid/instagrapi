@@ -4,6 +4,16 @@ Earlier release notes are available in [GitHub Releases](https://github.com/subz
 
 ## Unreleased
 
+### Added
+
+- `media_delete_cutout_sticker` for Cutout Stickers.
+- `video_upload_to_cutout_sticker` accepts `extra_data`.
+
+### Fixed
+
+- `video_upload_to_cutout_sticker` uploads one video frame with `photo_rupload`, because the cutout endpoint rejects video uploads. The sticker is static.
+- Cutout Sticker configure no longer fails when the response omits `user` and `taken_at`.
+
 ## 3.2.26 — 2026-12-05
 
 ### Changed
