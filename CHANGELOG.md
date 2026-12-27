@@ -4,6 +4,10 @@ Earlier release notes are available in [GitHub Releases](https://github.com/subz
 
 ## Unreleased
 
+### Added
+
+- `animated_sticker_upload` creates an animated sticker in the personal Direct collection from an animated WebP, without re-encoding it. `direct_stickers` reads the collection, and `instagrapi.utils.sticker` converts a video to a square animated WebP and inspects its frames.
+
 ## 3.2.26 — 2026-12-05
 
 ### Changed

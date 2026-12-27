@@ -22,6 +22,7 @@ Common scripts:
 | [`monitor_user_content.py`](https://github.com/subzeroid/instagrapi/blob/master/examples/monitor_user_content.py) | Poll a small set of users for new posts and stories using a saved session. |
 | [`upload_media.py`](https://github.com/subzeroid/instagrapi/blob/master/examples/upload_media.py) | Upload a feed photo, feed video, Reel, or Trial Reel. |
 | [`upload_story.py`](https://github.com/subzeroid/instagrapi/blob/master/examples/upload_story.py) | Upload a photo or video story, optionally with a link sticker. |
+| [`create_animated_sticker.py`](https://github.com/subzeroid/instagrapi/blob/master/examples/create_animated_sticker.py) | Convert a video to an animated sticker in the personal Direct collection. |
 | [`direct_message.py`](https://github.com/subzeroid/instagrapi/blob/master/examples/direct_message.py) | Send a Direct text message to user IDs or thread IDs. |
 | [`handle_exception.py`](https://github.com/subzeroid/instagrapi/blob/master/examples/handle_exception.py) | Centralized exception handling for challenges, relogin, and rate limits. |
 
