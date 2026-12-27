@@ -43,6 +43,7 @@ from instagrapi.mixins.quicksnap import QuickSnapMixin
 from instagrapi.mixins.realtime import RealtimeMixin
 from instagrapi.mixins.share import ShareMixin
 from instagrapi.mixins.signup import SignUpMixin
+from instagrapi.mixins.sticker import StickerMixin
 from instagrapi.mixins.story import StoryMixin
 from instagrapi.mixins.timeline import ReelsMixin
 from instagrapi.mixins.totp import TOTPMixin
@@ -93,6 +94,7 @@ class Client(
     HashtagMixin,
     CommentMixin,
     StoryMixin,
+    StickerMixin,
     PasswordMixin,
     SignUpMixin,
     ClipMixin,

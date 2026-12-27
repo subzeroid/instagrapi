@@ -754,6 +754,35 @@ media = cl.photo_upload_to_cutout_sticker("photo.jpg", bypass_ai=False)
 print(media.dict())
 ```
 
+## Animated Stickers
+
+Create animated stickers in the personal Direct collection ("Your Stickers"). The animated WebP is uploaded byte for byte, so it keeps its frames, timing, background, and shape. No subject segmentation is applied.
+
+| Method                                                    | Return | Description
+| --------------------------------------------------------- | ------ | ------------------
+| animated_sticker_upload(path: Path)                       | Dict   | Upload an animated WebP and save it to the personal collection
+| animated_sticker_configure(media_id: int)                 | Dict   | Save an uploaded animated image to the personal collection (low-level)
+| direct_stickers(sticker_types: List[str] = None)          | Dict   | First page of the Direct sticker picker, by default only the personal collection
+
+`photo_upload_to_cutout_sticker` does not support animation: `photo_rupload` re-encodes every image, animated WebP included, as a single JPEG frame.
+
+### Example:
+
+```python
+from instagrapi.utils.sticker import video_to_animated_webp
+
+# Requires ffmpeg: pip install "instagrapi[video]"
+info = video_to_animated_webp("video.mp4", "sticker.webp", size=512, fps=20)
+print(info.distinct_frame_count, info.duration_ms)
+
+sticker = cl.animated_sticker_upload("sticker.webp")
+print(sticker["id"])
+
+print(cl.direct_stickers())
+```
+
+`crop=(left, top, side)` selects the square to keep, in source pixels. The default is the largest centered square.
+
 ### Modern public media lookup
 
 `media_info_gql(media_pk)` uses the current web `doc_id` query directly and returns a typed `Media`. It no longer sends the legacy media `query_hash` first. It can reuse a saved session; anonymous availability is not guaranteed. The high-level `media_info()` keeps its private-first behavior for authenticated clients. See [public web routing](public-transport.md#modern-profile-routing-and-remaining-legacy-queries) for the remaining legacy operations.
